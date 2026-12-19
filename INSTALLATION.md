@@ -1,103 +1,208 @@
-# PakHealth AI — Healthcare API Bundle
+﻿# PakHealth AI - Installation and Developer Handover
 
-This bundle adds API support for medical records, vital readings, allergies, laboratory results, prescriptions, and time-limited emergency access. It is designed for the existing FastAPI/Supabase project and the exact table columns supplied in the conversation.
+This document explains how a team member can clone the repository, configure the backend, prepare Supabase and run the tests.
 
-## 1. Copy the files
+## 1. Prerequisites
 
-Extract this ZIP into your project root (`C:\Users\fatim\Desktop\PakHealth-AI`) so that the `backend` and `supabase` folders merge with the existing folders. The archive contains only new files:
+Install the following:
 
-- `backend/app/schemas/healthcare.py`
-- `backend/app/services/healthcare_service.py`
-- `backend/app/api/healthcare.py`
-- `supabase/migrations/202612190002_healthcare_indexes.sql`
+- Git
+- Python 3.14 (the current development environment)
+- A Supabase project
+- A code editor such as Visual Studio Code
 
-Do not replace existing authentication, patient, consent, or timeline files.
+The frontend package is not currently available in this repository. These instructions cover the backend and database.
 
-## 2. Register the router
-
-Open `backend/app/main.py`. Add this import with the other API imports:
-
-```python
-from app.api.healthcare import router as healthcare_router
-```
-
-Then add this with the other `app.include_router(...)` statements:
-
-```python
-app.include_router(healthcare_router)
-```
-
-## 3. Apply the indexes
-
-Review and run `supabase/migrations/202612190002_healthcare_indexes.sql` in Supabase SQL Editor. The migration adds indexes and a unique index on `emergency_tokens.token_hash`; it does not alter table columns.
-
-## 4. Compile and start
-
-From PowerShell:
+## 2. Clone the repository
 
 ```powershell
-cd C:\Users\fatim\Desktop\PakHealth-AI\backend
-python -m compileall app
-uvicorn app.main:app --reload
+git clone https://github.com/aamna18/PakHealth-AI.git
+cd PakHealth-AI
 ```
 
-Open `http://127.0.0.1:8000/docs` and look for the `Healthcare Records` tag.
+Check the current branch:
 
-## API routes added
+```powershell
+git branch --show-current
+```
 
-### Medical records
+## 3. Create a Python virtual environment
 
-- `POST /api/medical-records/me` — patient creates a pending record.
-- `GET /api/medical-records/me` — patient lists own records, including pending.
-- `POST /api/medical-records/patients/{patient_id}` — doctor with active consent creates a pending record.
-- `GET /api/medical-records/patients/{patient_id}` — doctor reads verified records; verified general records are visible without consent, specific records require active consent.
-- `POST /api/medical-records/{record_id}/verify` — doctor verifies a pending record for a patient with active consent. A doctor cannot verify a record they created.
+Run from the project root:
 
-### Vital readings
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
 
-- `POST /api/vitals/me` — patient records own vital reading.
-- `GET /api/vitals/me` — patient lists own readings.
-- `POST /api/vitals/patients/{patient_id}` — doctor records a reading with active consent.
-- `GET /api/vitals/patients/{patient_id}` — doctor lists readings with active consent.
+If PowerShell blocks activation, use this command for the current terminal session:
 
-### Allergies
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
 
-- `POST /api/allergies/me` — patient adds an allergy.
-- `GET /api/allergies/me` — patient lists own allergies.
-- `POST /api/allergies/patients/{patient_id}` — doctor adds an allergy with active consent.
-- `GET /api/allergies/patients/{patient_id}` — doctor lists allergies with active consent.
-- `PATCH /api/allergies/{allergy_id}` — patient or consented doctor updates/deactivates an allergy.
+Install dependencies:
 
-### Lab results
+```powershell
+python -m pip install --upgrade pip
+pip install -r backend/requirements.txt
+```
 
-- `POST /api/lab-results/me` — patient adds a result to one of their medical records.
-- `GET /api/lab-results/me` — patient lists own results.
-- `POST /api/lab-results/patients/{patient_id}` — doctor adds a result with active consent.
-- `GET /api/lab-results/patients/{patient_id}` — doctor lists results with active consent.
+## 4. Configure environment variables
 
-A lab result must reference a medical record belonging to the same patient. Supply either `value_numeric` or `value_text`.
+Create the local environment file:
 
-### Prescriptions
+```powershell
+Copy-Item backend/.env.example backend/.env
+notepad backend/.env
+```
 
-- `POST /api/prescriptions/patients/{patient_id}` — doctor creates a prescription for a consenting patient and adds one or more medicine items.
-- `GET /api/prescriptions/me` — patient lists own prescriptions and medicine items.
-- `GET /api/prescriptions/patients/{patient_id}` — doctor lists prescriptions with active consent.
+Set the following values using your own Supabase project credentials:
 
-A prescription must reference a verified medical record. New prescriptions are created with `status="pending"`. This bundle does not treat a prescription as clinically verified.
+| Variable | Purpose |
+|---|---|
+| SUPABASE_URL | Supabase project URL |
+| SUPABASE_PUBLISHABLE_KEY | Supabase publishable key |
+| SUPABASE_SECRET_KEY | Supabase secret/service key; backend only |
+| SUPABASE_JWKS_URL | Supabase Auth JWKS endpoint |
+| CNIC_HASH_SECRET | Long random secret used for CNIC HMAC hashing |
+| GEMINI_API_KEY | Optional Gemini API key for synthetic demonstrations |
+| AI_DEMO_MODE | Set to false by default; true only for authorised synthetic demos |
+| CORS_ALLOWED_ORIGINS | Comma-separated frontend development origins |
 
-### Emergency access
+Generate a random CNIC hashing secret using:
 
-- `POST /api/emergency/me/tokens` — patient creates a 5–60 minute token (15 minutes by default).
-- `DELETE /api/emergency/me/tokens/{token_id}` — patient revokes a token.
-- `POST /api/emergency/access` — authenticated doctor exchanges a valid token.
+```powershell
+python -c "import secrets; print(secrets.token_hex(32))"
+```
 
-The raw emergency token is returned once; only its SHA-256 hash is stored. Successful access returns a minimum emergency summary (patient identity, active allergies and recent vital readings), records an audit event, and consumes the token by setting `revoked_at`.
+Keep the same CNIC hashing secret for the lifetime of the database unless a planned data migration is performed.
 
-## Important assumptions and limitations
+Do not commit `backend/.env` or share its contents.
 
-1. `get_current_user` must return a profile dictionary/object with `id` and `role`, matching the existing project.
-2. The backend uses the existing privileged Supabase client `supabase_admin`. Because that client bypasses RLS, the API authorization checks are essential. Never expose the service/secret key to the frontend.
-3. Consent is required for doctors to read vitals, allergies, lab results and prescriptions. For medical records, verified general history remains visible without consent; specific history requires active consent.
-4. Emergency tokens are one-time bearer credentials with a short expiry. The supplied table has no provider binding, emergency reason, or consumption timestamp. This API records access in `audit_logs` and consumes the token by setting `revoked_at`. Concurrent redemption must be made atomic in a database RPC/transaction before production use.
-5. Database writes and audit-log writes are separate requests, not atomic transactions. Production deployment requires PostgreSQL RPC transactions, restrictive RLS policies, rate limiting, TLS, key rotation, and an independent security review.
-6. This is a synthetic-data hackathon implementation scaffold, not a validated clinical system. Do not use real patient data until privacy, security, and clinical governance requirements have been reviewed.
+The Supabase secret key must remain exclusively on the backend. Never place it in frontend code.
+
+## 5. Configure Supabase
+
+Create a Supabase project.
+
+Open its SQL Editor and apply the following files in this exact order:
+
+| Order | Migration | Purpose |
+|---|---|---|
+| 1 | `202612190001_initial_schema.sql` | Initial tables, relationships, indexes and RLS |
+| 2 | `202612190002_healthcare_indexes.sql` | Healthcare database indexes |
+| 3 | `202612190003_ai_demo_record_persistence.sql` | Demo-account marker and atomic report persistence |
+| 4 | `202612190004_ai_demo_report_drafts.sql` | Expiring report drafts and confirmation function |
+
+Run each migration once and verify that Supabase reports success before proceeding to the next.
+
+The backend uses the privileged Supabase client. Its service key bypasses RLS, so application-level authentication and authorisation checks are essential.
+
+## 6. Run the backend
+
+From the repository root:
+
+```powershell
+python -m uvicorn app.main:app --reload --app-dir backend
+```
+
+Open:
+
+- Swagger UI: http://127.0.0.1:8000/docs
+- ReDoc: http://127.0.0.1:8000/redoc
+- Health endpoint: http://127.0.0.1:8000/health
+- Database health endpoint: http://127.0.0.1:8000/health/database
+
+## 7. Authentication and patient registration
+
+Available initial endpoints include:
+
+- `POST /api/patients/register`
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+
+Patient registration creates a Supabase Auth account, an application profile and a linked patient record.
+
+For synthetic AI persistence testing, create a separate synthetic patient account. The newly registered profile must be explicitly marked `is_demo = TRUE` in Supabase. Do not mark an actual patient account as a demo account.
+
+The AI extraction and persistence endpoints reject ordinary patient accounts.
+
+## 8. AI demonstration configuration
+
+The AI module uses Google Gemini for synthetic-data demonstrations.
+
+Configure `GEMINI_API_KEY` and set `AI_DEMO_MODE=true` only in an authorised development environment.
+
+The following endpoints are available:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/ai/extract-report` | Extract a synthetic PDF/image report and create a review draft |
+| POST | `/api/ai/review-report` | Confirm reviewed data and persist the synthetic report |
+| POST | `/api/ai/summarize-history` | Summarise supplied synthetic history |
+| POST | `/api/ai/detect-alerts` | Detect indicators in supplied synthetic laboratory data |
+| POST | `/api/ai/assistant` | Answer questions using supplied synthetic records |
+
+Report drafts expire after 30 minutes and are intended for single-use confirmation.
+
+The persistence workflow creates a pending medical record, associated laboratory results and an audit entry in a database transaction.
+
+Medication extraction is retained in the medical record JSON data. It does not currently create separate prescription and prescription-item rows.
+
+The actual uploaded document is not stored by the AI extraction workflow.
+
+## 9. Run automated tests
+
+From the repository root:
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path .\backend).Path
+python -m pytest .\backend\tests -v
+```
+
+The current development test suite contains 34 passing tests.
+
+Tests use mocked database and AI interactions where applicable. A passing offline suite does not prove that live Supabase persistence, Gemini requests or the complete workflow works against an external project.
+
+## 10. Useful development commands
+
+Compile the backend:
+
+```powershell
+python -m compileall -q backend/app
+```
+
+Run one test file:
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path .\backend).Path
+python -m pytest .\backend\tests\test_ai_api.py -v
+```
+
+Inspect Git changes:
+
+```powershell
+git status
+git diff --check
+```
+
+## 11. Security and data handling
+
+- Never commit `.env` files or API keys.
+- Never expose the Supabase secret key to the browser.
+- Do not upload real patient records, identifiable medical information or sensitive personal information to Gemini.
+- Keep AI demo mode disabled unless conducting an authorised synthetic demonstration.
+- AI-extracted data is not clinically verified.
+- Medical records created through the demonstration confirmation workflow remain pending verification.
+- Conduct privacy, security, clinical and regulatory reviews before any real healthcare deployment.
+
+## 12. Current limitations
+
+- No runnable frontend package is included yet.
+- The live Supabase AI persistence workflow has not been verified end to end.
+- The 34 tests are offline tests and use mocks for external interactions.
+- Secure document storage and retention controls are not implemented in the AI workflow.
+- Prescription-item persistence from extracted medication data is not implemented.
+- Production deployment requires further security, privacy, clinical and regulatory review.

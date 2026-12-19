@@ -27,3 +27,16 @@ Thumbs.db
 
 # Local Cursor settings
 .cursor/
+
+# Frontend package artifacts
+node_modules/
+frontend/dist/
+frontend/build/
+frontend/.next/
+frontend/coverage/
+
+# Local editor and temporary backup files
+*.bak
+*.backup
+*.date-backup
+backend/AI_CODE_REVIEW_SNAPSHOT.txt

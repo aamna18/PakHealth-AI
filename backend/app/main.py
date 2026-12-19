@@ -1,5 +1,6 @@
-﻿from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import settings
 
 from app.api.auth import router as auth_router
 from app.api.patients import router as patients_router
@@ -8,6 +9,7 @@ from app.api.timeline import router as timeline_router
 from app.api.consents import router as consent_router
 from app.api.doctors import router as doctors_router
 from app.api.healthcare import router as healthcare_router
+from app.api.ai import router as ai_router
 
 app = FastAPI(
     title="PakHealth AI",
@@ -16,12 +18,18 @@ app = FastAPI(
 )
 
 
+allowed_origins = [
+    origin.strip()
+    for origin in settings.cors_allowed_origins.split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 
@@ -31,6 +39,7 @@ app.include_router(timeline_router)
 app.include_router(consent_router)
 app.include_router(doctors_router)
 app.include_router(healthcare_router)
+app.include_router(ai_router)
 
 @app.get("/")
 def home():
