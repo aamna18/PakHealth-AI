@@ -11,7 +11,7 @@ Install the following:
 - A Supabase project
 - A code editor such as Visual Studio Code
 
-The frontend package is not currently available in this repository. These instructions cover the backend and database.
+The frontend is a static, dependency-free development interface. These instructions cover the backend, database and frontend.
 
 ## 2. Clone the repository
 
@@ -95,6 +95,7 @@ Open its SQL Editor and apply the following files in this exact order:
 | 2 | `202612190002_healthcare_indexes.sql` | Healthcare database indexes |
 | 3 | `202612190003_ai_demo_record_persistence.sql` | Demo-account marker and atomic report persistence |
 | 4 | `202612190004_ai_demo_report_drafts.sql` | Expiring report drafts and confirmation function |
+| 5 | `202612190005_healthcare_schema_fixes.sql` | Supported allergy severity and atomic emergency-token consumption |
 
 Run each migration once and verify that Supabase reports success before proceeding to the next.
 
@@ -115,7 +116,17 @@ Open:
 - Health endpoint: http://127.0.0.1:8000/health
 - Database health endpoint: http://127.0.0.1:8000/health/database
 
-## 7. Authentication and patient registration
+## 7. Run the frontend
+
+In another PowerShell window at the repository root:
+
+```powershell
+python -m http.server 5173 --directory frontend
+```
+
+Open http://127.0.0.1:5173. The default backend API URL is http://127.0.0.1:8000; change it in the page header if needed. The configured `CORS_ALLOWED_ORIGINS` must include the frontend origin. The bundled default already allows `http://127.0.0.1:5173`.
+
+## 8. Authentication and patient registration
 
 Available initial endpoints include:
 
@@ -129,7 +140,7 @@ For synthetic AI persistence testing, create a separate synthetic patient accoun
 
 The AI extraction and persistence endpoints reject ordinary patient accounts.
 
-## 8. AI demonstration configuration
+## 9. AI demonstration configuration
 
 The AI module uses Google Gemini for synthetic-data demonstrations.
 
@@ -153,7 +164,7 @@ Medication extraction is retained in the medical record JSON data. It does not c
 
 The actual uploaded document is not stored by the AI extraction workflow.
 
-## 9. Run automated tests
+## 10. Run automated tests
 
 From the repository root:
 
@@ -162,11 +173,11 @@ $env:PYTHONPATH = (Resolve-Path .\backend).Path
 python -m pytest .\backend\tests -v
 ```
 
-The current development test suite contains 34 passing tests.
+The current development test suite contains 42 passing offline tests.
 
 Tests use mocked database and AI interactions where applicable. A passing offline suite does not prove that live Supabase persistence, Gemini requests or the complete workflow works against an external project.
 
-## 10. Useful development commands
+## 11. Useful development commands
 
 Compile the backend:
 
@@ -188,7 +199,7 @@ git status
 git diff --check
 ```
 
-## 11. Security and data handling
+## 12. Security and data handling
 
 - Never commit `.env` files or API keys.
 - Never expose the Supabase secret key to the browser.
@@ -196,13 +207,13 @@ git diff --check
 - Keep AI demo mode disabled unless conducting an authorised synthetic demonstration.
 - AI-extracted data is not clinically verified.
 - Medical records created through the demonstration confirmation workflow remain pending verification.
+- The static frontend is a development interface only. It stores access tokens in session storage and is not a production-hardened client.
 - Conduct privacy, security, clinical and regulatory reviews before any real healthcare deployment.
 
-## 12. Current limitations
+## 13. Current limitations
 
-- No runnable frontend package is included yet.
 - The live Supabase AI persistence workflow has not been verified end to end.
-- The 34 tests are offline tests and use mocks for external interactions.
+- The 42 tests are offline tests and use mocks for external interactions.
 - Secure document storage and retention controls are not implemented in the AI workflow.
 - Prescription-item persistence from extracted medication data is not implemented.
 - Production deployment requires further security, privacy, clinical and regulatory review.

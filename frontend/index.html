@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f8f6">
+    <title>PakHealth AI</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="PakHealth AI home">
+        <span class="brand-mark" aria-hidden="true">+</span>
+        <span>PakHealth <strong>AI</strong></span>
+      </a>
+      <label class="api-setting">
+        API server
+        <input id="api-url" type="url" value="http://127.0.0.1:8000" aria-label="Backend API URL">
+      </label>
+      <div id="account-bar" class="account-bar" hidden>
+        <span id="account-name"></span>
+        <button id="logout-button" class="button button-quiet" type="button">Log out</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <section id="auth-view" class="auth-layout">
+        <div class="intro">
+          <p class="eyebrow">YOUR HEALTH, ORGANIZED</p>
+          <h1>A clearer view of your health record.</h1>
+          <p>Access your records and try synthetic-data AI demonstrations in one place.</p>
+          <div class="notice">
+            <strong>Development demo</strong>
+            <p>Use synthetic information only. AI results are unverified and are not medical advice.</p>
+          </div>
+        </div>
+        <div class="card auth-card">
+          <div class="switcher" role="tablist" aria-label="Account options">
+            <button id="login-tab" class="switch active" type="button">Log in</button>
+            <button id="register-tab" class="switch" type="button">Create account</button>
+          </div>
+          <form id="login-form">
+            <label>Email<input name="email" type="email" autocomplete="email" required></label>
+            <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+            <button class="button button-primary full-width" type="submit">Log in</button>
+          </form>
+          <form id="register-form" hidden>
+            <label>Full name<input name="full_name" autocomplete="name" minlength="2" maxlength="120" required></label>
+            <label>Email<input name="email" type="email" autocomplete="email" required></label>
+            <label>Password<input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+            <label>CNIC<input name="cnic" inputmode="numeric" placeholder="12345-1234567-1" required></label>
+            <div class="form-row">
+              <label>Blood group
+                <select name="blood_group">
+                  <option value="">Not provided</option>
+                  <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+                  <option>AB+</option><option>AB-</option><option>O+</option><option>O-</option>
+                </select>
+              </label>
+              <label>Date of birth<input name="date_of_birth" type="date"></label>
+            </div>
+            <button class="button button-primary full-width" type="submit">Create patient account</button>
+          </form>
+          <p id="auth-message" class="message" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section id="app-view" hidden>
+        <div class="welcome">
+          <div>
+            <p class="eyebrow">PATIENT PORTAL</p>
+            <h1 id="welcome-title">Your health dashboard</h1>
+            <p class="muted">Review your records and manage synthetic demo workflows.</p>
+          </div>
+          <button id="refresh-button" class="button button-secondary" type="button">Refresh records</button>
+        </div>
+        <nav class="tabs" aria-label="Application sections">
+          <button id="records-nav" class="nav-tab active" data-panel="records-panel" type="button">Records</button>
+          <button id="ai-nav" class="nav-tab" data-panel="ai-panel" type="button">AI demo</button>
+          <button id="doctor-nav" class="nav-tab" data-panel="doctor-panel" type="button" hidden>Doctor access</button>
+        </nav>
+        <p id="app-message" class="message" aria-live="polite"></p>
+
+        <section id="records-panel" class="panel">
+          <div class="section-heading">
+            <div><p class="eyebrow">YOUR INFORMATION</p><h2>Medical records</h2></div>
+            <span id="record-count" class="count-pill">0 records</span>
+          </div>
+          <div class="columns">
+            <div id="records-list" class="record-list">
+              <div class="empty-state">Log in to load your records.</div>
+            </div>
+            <form id="record-form" class="card form-card">
+              <h3>Add a record</h3>
+              <label>Title<input name="title" minlength="2" maxlength="200" required></label>
+              <label>Category<input name="record_category" minlength="2" maxlength="80" placeholder="e.g. visit note" required></label>
+              <label>History layer
+                <select name="history_layer"><option value="general">General</option><option value="specific">Specific</option></select>
+              </label>
+              <label>Description<textarea name="description" rows="3" maxlength="5000"></textarea></label>
+              <label>Record date<input name="record_date" type="date"></label>
+              <button class="button button-primary" type="submit">Save record</button>
+            </form>
+          </div>
+          <div class="card consent-card">
+            <div><h3>Doctor consent</h3><p class="muted">Grant or revoke access using a doctor's profile ID.</p></div>
+            <form id="consent-form" class="inline-form">
+              <label class="sr-only" for="doctor-profile-id">Doctor profile ID</label>
+              <input id="doctor-profile-id" name="doctor_profile_id" placeholder="Doctor profile ID" required>
+              <button class="button button-secondary" type="submit">Grant access</button>
+              <button id="revoke-consent" class="button button-quiet" type="button">Revoke</button>
+            </form>
+          </div>
+        </section>
+
+        <section id="ai-panel" class="panel" hidden>
+          <div class="section-heading">
+            <div><p class="eyebrow">SYNTHETIC DATA ONLY</p><h2>AI health tools</h2></div>
+          </div>
+          <div class="columns ai-columns">
+            <div class="card form-card">
+              <h3>Report extraction</h3>
+              <p class="muted">Upload a synthetic PDF or image. Review every field before saving.</p>
+              <form id="upload-form">
+                <label>Report file<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required></label>
+                <button class="button button-primary" type="submit">Extract report</button>
+              </form>
+              <label class="review-label" for="review-json">Review extracted data (JSON)</label>
+              <textarea id="review-json" rows="14" spellcheck="false" aria-label="Editable extracted report JSON"></textarea>
+              <label class="confirm-check"><input id="patient-confirmed" type="checkbox"> I reviewed this data and confirm it is synthetic.</label>
+              <button id="confirm-report" class="button button-secondary" type="button" disabled>Confirm and save draft</button>
+              <p class="small muted">Confirmation stores a pending, synthetic demo medical record. Medication mapping remains in the record JSON.</p>
+            </div>
+            <div class="card form-card">
+              <h3>History summary</h3>
+              <p class="muted">Summarize currently loaded records. The request is sent only when you choose to run it.</p>
+              <button id="summarize-button" class="button button-secondary" type="button">Summarize my records</button>
+              <pre id="summary-output" class="output" aria-live="polite">No summary generated.</pre>
+              <hr>
+              <h3>Ask about your records</h3>
+              <form id="assistant-form">
+                <label>Question<textarea name="question" rows="3" maxlength="1000" required></textarea></label>
+                <button class="button button-secondary" type="submit">Ask assistant</button>
+              </form>
+              <pre id="assistant-output" class="output" aria-live="polite">No response generated.</pre>
+            </div>
+          </div>
+        </section>
+
+        <section id="doctor-panel" class="panel" hidden>
+          <div class="section-heading"><div><p class="eyebrow">CONSENT-BASED ACCESS</p><h2>Doctor tools</h2></div></div>
+          <div class="columns">
+            <div class="card form-card">
+              <h3>Patient timeline</h3>
+              <form id="timeline-form">
+                <label>Patient ID<input name="patient_id" required></label>
+                <button class="button button-secondary" type="submit">View timeline</button>
+              </form>
+              <pre id="timeline-output" class="output">No patient loaded.</pre>
+            </div>
+            <div class="card form-card">
+              <h3>Emergency access</h3>
+              <p class="muted">A patient-issued token grants one-time access to a limited emergency summary.</p>
+              <form id="emergency-form">
+                <label>Emergency token<input name="token" autocomplete="off" required></label>
+                <button class="button button-secondary" type="submit">Use token once</button>
+              </form>
+              <pre id="emergency-output" class="output">No emergency access performed.</pre>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+    <footer>PakHealth AI · Development prototype · Not for clinical decision-making</footer>
+  </body>
+</html>

@@ -133,6 +133,7 @@ Apply these migrations in numerical order:
 2. `202612190002_healthcare_indexes.sql`
 3. `202612190003_ai_demo_record_persistence.sql`
 4. `202612190004_ai_demo_report_drafts.sql`
+5. `202612190005_healthcare_schema_fixes.sql`
 
 The `service_role` is permitted to execute the confirmation function. Browser roles `anon` and `authenticated` are not granted execution permission.
 
@@ -202,7 +203,7 @@ $env:PYTHONPATH = (Resolve-Path .\backend).Path
 python -m pytest .\backend\tests -v
 ```
 
-The current offline suite contains 34 passing tests.
+The current offline suite contains 42 passing tests.
 
 The suite includes schema validation, record mapping, alert detection, API request handling, authentication checks and a mocked persistence-service date test.
 

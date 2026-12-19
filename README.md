@@ -12,7 +12,7 @@ This is a development prototype, not a production-ready clinical system.
 - AI report extraction and review workflow is implemented.
 - Automated tests are included.
 - Live AI report persistence has not yet been verified end to end.
-- A runnable frontend package is not currently included.
+- A lightweight, dependency-free frontend is included for patient and consent-based doctor workflows.
 
 ## Technology stack
 
@@ -106,7 +106,7 @@ $env:PYTHONPATH = (Resolve-Path .\backend).Path
 python -m pytest .\backend\tests -v
 ```
 
-The latest recorded offline test result is 34 passed. These tests use mocked external services and do not establish live Supabase or Gemini integration.
+The current offline test result is 42 passed. These tests use mocked external services and do not establish live Supabase or Gemini integration.
 
 ## Database setup
 
@@ -116,6 +116,7 @@ Create a Supabase project and apply the SQL migrations in numerical order:
 2. `202612190002_healthcare_indexes.sql`
 3. `202612190003_ai_demo_record_persistence.sql`
 4. `202612190004_ai_demo_report_drafts.sql`
+5. `202612190005_healthcare_schema_fixes.sql`
 
 See [INSTALLATION.md](INSTALLATION.md) for details.
 
@@ -138,9 +139,17 @@ See [backend/AI_MODULES.md](backend/AI_MODULES.md) for the AI architecture and w
 - Never commit `.env` files, service-role keys or API secrets.
 - Never expose the Supabase secret key in frontend code.
 
-## Frontend status
+## Start the frontend
 
-The repository currently has no `frontend/package.json`. Frontend installation and startup instructions will be added when the frontend application is included.
+The static frontend has no Node.js dependencies. In a separate PowerShell window, run from the repository root:
+
+```powershell
+python -m http.server 5173 --directory frontend
+```
+
+Open http://127.0.0.1:5173 and set the API server URL if your backend is not at `http://127.0.0.1:8000`. The included interface supports patient registration/login, record viewing and creation, doctor consent management, synthetic report extraction/review/confirmation, history summaries and assistant requests. Doctor accounts can view timelines and use a patient-issued emergency token.
+
+The frontend stores the access and refresh tokens in session storage and clears them on logout. Use it only over a trusted local/development connection; production deployment requires a reviewed hosting and session-security design.
 
 ## Contribution workflow
 

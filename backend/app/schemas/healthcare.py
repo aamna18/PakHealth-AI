@@ -12,13 +12,21 @@ class MedicalRecordCreate(BaseModel):
     title: str = Field(min_length=2, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     record_data: dict[str, Any] = Field(default_factory=dict)
-    source_type: str = Field(default="manual", min_length=2, max_length=40)
+    source_type: Literal["manual", "prescription_scan", "lab_scan", "import"] = "manual"
     source_document_path: str | None = Field(default=None, max_length=1000)
     record_date: datetime | None = None
 
 
 class VitalReadingCreate(BaseModel):
-    reading_type: str = Field(min_length=2, max_length=80)
+    reading_type: Literal[
+        "bp_systolic",
+        "bp_diastolic",
+        "blood_glucose",
+        "temperature",
+        "pulse",
+        "spo2",
+        "weight",
+    ]
     value: Decimal = Field(gt=0)
     unit: str = Field(min_length=1, max_length=30)
     medical_record_id: UUID | None = None
@@ -36,6 +44,13 @@ class AllergyUpdate(BaseModel):
     reaction: str | None = Field(default=None, max_length=1000)
     severity: Literal["mild", "moderate", "severe", "unknown"] | None = None
     is_active: bool | None = None
+
+    @model_validator(mode="after")
+    def reject_null_non_nullable_fields(self):
+        for field in ("allergen", "severity", "is_active"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null.")
+        return self
 
 
 class LabResultCreate(BaseModel):

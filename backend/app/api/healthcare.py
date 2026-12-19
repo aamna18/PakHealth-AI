@@ -525,27 +525,24 @@ def emergency_access(
     require_role(current_user, "doctor")
     doctor_id = actor_profile_id(current_user)
     token_hash = hashlib.sha256(body.token.encode("utf-8")).hexdigest()
-    rows = select_many(
-        supabase_admin.table("emergency_tokens").select("*")
-        .eq("token_hash", token_hash).limit(1),
-        "Unable to validate emergency token.",
-    )
-    if not rows:
-        raise HTTPException(status_code=403, detail="Emergency token is invalid or expired.")
-    token_row = rows[0]
-    if token_row.get("revoked_at") is not None:
-        raise HTTPException(status_code=403, detail="Emergency token has already been used or revoked.")
-    expiry = token_row.get("expires_at")
-    if not expiry:
-        raise HTTPException(status_code=403, detail="Emergency token has no valid expiry.")
     try:
-        expiry_dt = datetime.fromisoformat(str(expiry).replace("Z", "+00:00"))
-        if expiry_dt.tzinfo is None:
-            expiry_dt = expiry_dt.replace(tzinfo=timezone.utc)
-    except ValueError as exc:
-        raise HTTPException(status_code=403, detail="Emergency token expiry is invalid.") from exc
-    if expiry_dt <= datetime.now(timezone.utc):
-        raise HTTPException(status_code=403, detail="Emergency token has expired.")
+        response = supabase_admin.rpc(
+            "consume_emergency_token",
+            {"p_token_hash": token_hash},
+        ).execute()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Unable to validate emergency token.",
+        ) from exc
+
+    consumed_tokens = response.data or []
+    if isinstance(consumed_tokens, dict):
+        token_row = consumed_tokens
+    elif consumed_tokens:
+        token_row = consumed_tokens[0]
+    else:
+        raise HTTPException(status_code=403, detail="Emergency token is invalid or expired.")
 
     patient_id = str(token_row["patient_id"])
     patient = get_patient(patient_id)
@@ -561,14 +558,9 @@ def emergency_access(
         "Unable to retrieve emergency vital readings.",
     )
 
-    # Revoke immediately after successful access to make the bearer token one-time use.
-    update_one(
-        "emergency_tokens", {"revoked_at": datetime.now(timezone.utc).isoformat()},
-        {"id": str(token_row["id"])}, "Unable to consume emergency token.",
-    )
     write_audit_log(
         patient_id=patient_id, actor_id=doctor_id, action="emergency_access_granted",
-        resource_type="emergency_token", resource_id=str(token_row["id"]),
+        resource_type="emergency_token", resource_id=str(token_row["token_id"]),
         metadata={"access_scope": ["patient_identity", "active_allergies", "recent_vitals"], "one_time": True},
     )
     return {
